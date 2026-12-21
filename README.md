@@ -25,6 +25,8 @@ Automated tests for the Meeting Room Booking REST API. Scenarios are written in 
 
 52 test cases in 21 scenarios, covering every rule in the application specification. Every test that expects an error also checks the error message. Each scenario is tagged with its test case ID, e.g. `@TC-BK-03`.
 
+The [test plan](TEST_PLAN.md) uses the same IDs and adds the test strategy, risks, each test case's priority and expected result, traceability to every spec rule, and what isn't automated and why.
+
 | Feature file | What it covers | Test case IDs |
 |---|---|---|
 | `rooms.feature` | Listing the rooms, getting one by ID, a missing room (404), rooms can't be added, edited or removed (405) | TC-RM-01 to 04 |
@@ -139,3 +141,4 @@ If the reset fails, the scenario stops before its first step:
 - Response values are compared as text, so a field's JSON type isn't checked: `"capacity": "8"` would pass the same as `8`. Checking responses against the JSON schemas in the API docs would close this gap.
 - Scenarios run one at a time, because the reset clears data for everyone. Parallel runs aren't supported.
 - The suite wipes all data before each scenario. Don't run it against an application instance that others are using.
+- What was left out of automation, and why, is listed in the test plan under [Not covered by automation](TEST_PLAN.md#8-not-covered-by-automation).
