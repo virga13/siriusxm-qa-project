@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 public class ScenarioContext {
 
     private Response lastResponse;
+    private Long lastReservationId;
 
     private final ByteArrayOutputStream httpLog = new ByteArrayOutputStream();
     private final PrintStream httpLogStream = new PrintStream(httpLog, true, StandardCharsets.UTF_8);
@@ -19,6 +20,18 @@ public class ScenarioContext {
 
     public void setLastResponse(Response lastResponse) {
         this.lastResponse = lastResponse;
+    }
+
+    public long getLastReservationId() {
+        if (lastReservationId == null) {
+            throw new IllegalStateException(
+                    "No reservation was booked earlier in this scenario, so there is no \"the reservation\" to use");
+        }
+        return lastReservationId;
+    }
+
+    public void setLastReservationId(Long lastReservationId) {
+        this.lastReservationId = lastReservationId;
     }
 
     public PrintStream getHttpLogStream() {

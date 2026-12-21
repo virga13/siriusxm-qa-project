@@ -5,6 +5,8 @@ import com.raul.booking.context.ScenarioContext;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import io.restassured.http.Method;
+import io.restassured.response.Response;
 
 import java.util.List;
 import java.util.Map;
@@ -23,19 +25,40 @@ public class RoomSteps {
         this.roomsApi = roomsApi;
     }
 
+    /** Gets the list of all rooms. */
     @When("the employee requests the list of meeting rooms")
     public void requestRooms() {
         context.setLastResponse(roomsApi.getAllRooms());
     }
 
-    /**
-     * Compares the rooms in the response with the table, matched by id so the order of the list does not matter.
-     * Only the columns present in the table are compared.
-     */
+    /** Gets one room by ID. */
+    @When("the employee requests room {long}")
+    public void requestRoom(long id) {
+        context.setLastResponse(roomsApi.getRoom(id));
+    }
+
+    /** Sends a POST, PUT or DELETE to a rooms path, trying to change the rooms. */
+    @When("the employee sends a {word} request to {string}")
+    public void tryToChangeRooms(String method, String path) {
+        context.setLastResponse(roomsApi.tryToChange(Method.valueOf(method), path));
+    }
+
+    /** Checks the room list in the last response matches the table. */
     @Then("the employee sees exactly these rooms:")
     public void assertRooms(DataTable expectedTable) {
+        assertRoomsMatch(context.getLastResponse(), expectedTable);
+    }
+
+    /** Gets the room list again and checks it still matches the table. */
+    @Then("the room list still shows exactly these rooms:")
+    public void assertRoomListUnchanged(DataTable expectedTable) {
+        assertRoomsMatch(roomsApi.getAllRooms(), expectedTable);
+    }
+
+    /** Compares the rooms with the table, matched by ID so the list order doesn't matter; only the table's columns are compared. */
+    private void assertRoomsMatch(Response response, DataTable expectedTable) {
         List<Map<String, String>> expectedRooms = expectedTable.asMaps();
-        List<Map<String, Object>> actualRooms = context.getLastResponse().jsonPath().getList("$");
+        List<Map<String, Object>> actualRooms = response.jsonPath().getList("$");
 
         assertEquals(expectedRooms.size(), actualRooms.size(), "number of rooms");
 

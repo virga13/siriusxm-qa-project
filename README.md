@@ -1,139 +1,141 @@
-# Meeting Room Booking API – Automated Tests
+# Meeting Room Booking API – Test Automation
 
-Automated REST API tests for the Meeting Room Booking application, written with **Java, Maven, Cucumber (Gherkin) and REST Assured**.
+Automated tests for the Meeting Room Booking REST API. Scenarios are written in plain English (Gherkin) and run as real HTTP calls against the API.
 
-## Tech stack
+**Stack:** Java 17+, Maven, Cucumber, REST Assured, JUnit 5.
 
-| Library | Purpose |
+## Quick start
+
+**Requirements:** JDK 17+, Maven 3.6.3+, Docker with Compose v2.
+
+1. Start the application. Run these commands in the delivery package folder for your machine (`linux-amd64` or `linux-arm64`):
+   ```bash
+   docker load -i meeting-room-booking-aut.tar
+   docker compose up -d
+   docker compose ps   # wait until it shows "healthy"
+   ```
+   To check it's running, open http://localhost:8080/api/rooms.
+2. Run the tests from the project root:
+   ```bash
+   mvn clean test
+   ```
+3. Open the report in a browser: `target/cucumber-reports/cucumber.html`
+
+## What's tested
+
+52 test cases in 21 scenarios, covering every rule in the application specification. Every test that expects an error also checks the error message. Each scenario is tagged with its test case ID, e.g. `@TC-BK-03`.
+
+| Feature file | What it covers | Test case IDs |
+|---|---|---|
+| `rooms.feature` | Listing the rooms, getting one by ID, a missing room (404), rooms can't be added, edited or removed (405) | TC-RM-01 to 04 |
+| `reservations.feature` | Booking; times returned in UTC; the 15 min to 4 h duration limits, including fractions of a second and a start and end in different offsets; invalid values and missing fields (400, 404); a missing reservation (404); overlapping bookings (409); back-to-back bookings and other rooms; unique IDs; 20 identical, and 20 overlapping, bookings sent at the same moment | TC-BK-01 to 07, TC-CNF-01 and 02, TC-CON-01 and 02 |
+| `availability.feature` | Free and taken slots, checking doesn't reserve the room, the same validation as booking (400, 404) | TC-AV-01 to 03 |
+| `cancellation.feature` | Cancelling, a cancelled reservation no longer blocks the room, a missing reservation (404) | TC-CAN-01 to 03 |
+
+## Options
+
+| What | Command |
 |---|---|
-| Cucumber (`cucumber-java`) | Gherkin scenarios and step definitions |
-| Cucumber JUnit Platform engine + JUnit Platform Suite | Run Cucumber through JUnit 5, so Maven Surefire can execute it |
-| Cucumber PicoContainer | Dependency injection: shares state and API clients between step classes |
-| REST Assured | HTTP client for calling the API |
-| Jackson Databind | Converts Java objects to and from JSON request and response bodies |
-| JUnit Jupiter API | Assertions |
-| Maven Surefire | Runs the tests during `mvn test` |
+| Use a different API address (default `http://localhost:8080`) | `mvn clean test "-DbaseUrl=http://my-host:8080"` |
+| Run only scenarios with certain tags | `mvn clean test "-Dcucumber.filter.tags=@smoke"` |
 
-Library versions are managed in `pom.xml`. Cucumber and JUnit modules are kept in sync through their BOMs.
+Keep the quotes. Without them, PowerShell splits `-D` arguments that contain dots.
 
-## Prerequisites
-
-| Tool | Version |
-|---|---|
-| JDK | 17 or later (tested with 21) |
-| Maven | 3.6.3 or later (tested with 3.10.3) |
-| Docker | Docker Desktop or Docker Engine with Compose v2, to run the application under test |
-
-The application under test must be running and healthy before you start the tests. From the folder of the delivery package that matches your Docker architecture (`linux-amd64` or `linux-arm64`):
-
-```bash
-docker load -i meeting-room-booking-aut.tar
-docker compose up -d
-docker compose ps          # wait until the service is "healthy"
-```
-
-Check that the API is responding: http://localhost:8080/api/rooms
-
-## Running the tests
-
-From the project root (the folder containing `pom.xml`):
-
-```bash
-mvn clean test
-```
-
-### Using a different API address
-
-The base URL defaults to `http://localhost:8080`. To override it:
-
-```bash
-mvn clean test -DbaseUrl=http://my-host:8080
-```
-
-> **Windows PowerShell:** wrap the whole `-D` argument in quotes, e.g. `mvn clean test "-DbaseUrl=http://my-host:8080"`. Otherwise PowerShell can split arguments that contain dots.
-
-### Running a subset (tags)
+### Tags
 
 | Tag | Put it on | Meaning |
 |---|---|---|
-| `@rooms`, `@reservations`, `@cancellation`, `@availability` | `Feature:` line | The area of the API. Every scenario in the file inherits it |
-| `@smoke` | `Scenario:` line | The main happy path of a feature: a quick health check |
-| `@negative` | `Scenario:` line | Invalid input and error responses (400, 404, 409) |
-| `@wip` | `Scenario:` line | Work in progress. **Skipped by default** (`cucumber.filter.tags=not @wip` in `junit-platform.properties`) |
+| `@rooms` `@reservations` `@cancellation` `@availability` | Feature | The API area. Every scenario in the file gets the tag |
+| `@smoke` | Scenario | The main happy path |
+| `@negative` | Scenario | Invalid input and error responses |
+| `@TC-...` | Scenario | The test case ID, e.g. `@TC-BK-03`. Use it to run a single test case |
+| `@wip` | Scenario | Work in progress. **Skipped by default** |
 
-```bash
-mvn clean test "-Dcucumber.filter.tags=@smoke"
-mvn clean test "-Dcucumber.filter.tags=@reservations and @negative"
-mvn clean test "-Dcucumber.filter.tags=not @wip and not @negative"
+You can combine tags, e.g. `"-Dcucumber.filter.tags=@reservations and @negative"`. A filter you pass replaces the default `not @wip`. Scenarios the filter leaves out are shown as Skipped.
+
+## Results
+
+- **Console:** whether each step passed or failed, then `BUILD SUCCESS` or `BUILD FAILURE`.
+- **`target/cucumber-reports/cucumber.html`:** the full report.
+- **`target/surefire-reports/`:** JUnit XML reports, for CI tools.
+
+When a scenario fails, the report attaches every HTTP request and response it made, under **"HTTP requests and responses"**. You can see what was sent and what the API answered without running the test again.
+
+When a status code check fails, the message also shows the response body, so the API's reason (e.g. `employeeEmail: must not be blank`) is visible in the console.
+
+## How it works
+
 ```
-
-A `-Dcucumber.filter.tags` value replaces the default filter. Scenarios that don't match are shown as **Skipped** in the summary. That's how the Cucumber engine reports filtered-out scenarios, not an error.
-
-## Test results
-
-| Where | What |
-|---|---|
-| Console | Each scenario and step, green (passed) or red (failed), followed by a summary and `BUILD SUCCESS` / `BUILD FAILURE` |
-| `target/cucumber-reports/cucumber.html` | HTML report with every feature, scenario, step and failure message. Open it in a browser |
-| `target/surefire-reports/` | JUnit XML and text reports, for CI tools |
-
-The `target/` folder is recreated on every `mvn clean test`, so reports always come from the latest run.
-
-### When a scenario fails
-
-Every HTTP request and response a scenario makes is recorded: method, URL, headers and body, including the data reset. If the scenario fails, this log is attached to it in the HTML report as **"HTTP requests and responses"**, so you can see exactly what was sent and what the API answered, such as its error message, without re-running anything. The console shows `Embedding HTTP requests and responses` at that point. Passing scenarios get no attachment, to keep the report small.
-
-## Project structure
+features/rooms.feature   What to test, in plain English
+        ↓
+steps/RoomSteps          Turns each sentence into code and checks the result
+        ↓
+api/RoomsApi             Sends the HTTP request
+        ↓
+Booking API              The application on localhost:8080
+```
 
 ```
 src/test/java/com/raul/booking/
-├── RunCucumberTest.java       # Entry point: tells Maven (Surefire) to run Cucumber on the features folder
-├── config/TestConfig.java     # Run-time settings (base URL)
-├── context/ScenarioContext.java  # State shared within one scenario: last response, HTTP log
-├── hooks/Hooks.java           # Before each scenario: reset data. After a failed one: attach the HTTP log
-├── api/                       # HTTP clients: one class per endpoint group, all URL/JSON details live here
-│   ├── BaseApi.java           #   Common setup: base URL, /api prefix, JSON, HTTP logging
-│   ├── RoomsApi.java          #   /api/rooms
-│   └── TestSupportApi.java    #   /api/test/reset
-└── steps/                     # Step definitions: translate Gherkin into API calls and assertions
-    ├── CommonSteps.java       #   Steps shared by all features (e.g. response status)
-    └── RoomSteps.java
+├── RunCucumberTest.java          Entry point: Maven runs it, and it runs the feature files
+├── api/                          HTTP calls, one class per endpoint group
+│   ├── BaseApi.java              Settings every request shares: base URL, /api, JSON, HTTP recording
+│   ├── RoomsApi.java             Rooms and availability
+│   ├── ReservationsApi.java      Book, list, look up and cancel reservations
+│   └── TestSupportApi.java       Test data reset
+├── model/ReservationRequest.java The booking request body, turned into JSON
+├── steps/                        Turn sentences into code and checks
+│   ├── CommonSteps.java          Steps every feature uses: status code, error body, details table
+│   ├── RoomSteps.java
+│   ├── ReservationSteps.java
+│   ├── AvailabilitySteps.java
+│   ├── CancellationSteps.java
+│   └── ConcurrencySteps.java     Sends many bookings at the same moment
+├── context/ScenarioContext.java  What one scenario remembers: the last response, the last reservation ID, the HTTP log
+├── hooks/Hooks.java              Before each scenario: reset the data. After a failure: attach the HTTP log
+└── config/TestConfig.java        The API address
 src/test/resources/
-├── features/                  # Gherkin scenarios (business behaviour, readable without Java)
-│   └── rooms.feature
-└── junit-platform.properties  # Cucumber settings: report plugins and step definition package
+├── features/                     Scenarios, in Gherkin: rooms, reservations, availability, cancellation
+└── junit-platform.properties     Cucumber settings: report, step package, skip @wip
 ```
 
-### How the layers work together
+## Adding a test
 
-**Feature file** (what the business expects) → **step definitions** (translate and assert) → **API clients** (HTTP details) → REST Assured.
+1. Write the scenario in a `.feature` file in `src/test/resources/features/`.
+2. **New endpoint?** Add a method to an `api/` class. A new API class must extend `BaseApi` and call `super(context)` in its constructor, so its traffic is recorded.
+3. **New sentence?** Add a step in `steps/`. Steps that several features use go in `CommonSteps`.
 
-- A new endpoint gets a method in an `api/` class. A new API class extends `BaseApi` and has a constructor that takes `ScenarioContext` and calls `super(context)`. That's what records its requests in the failure log.
-- A new behaviour gets a scenario in a `.feature` file, plus step definitions if its steps don't exist yet.
-- Steps that several features need (status codes, error bodies) go in `CommonSteps`.
-- Step classes share data through `ScenarioContext`. PicoContainer creates a fresh one for every scenario, so nothing leaks between scenarios.
-- Classes in `hooks/` and `steps/` are found automatically, because they are under the package set in `cucumber.glue` (`com.raul.booking`).
+The data reset, HTTP logging, reports and tags apply to the new test automatically. Cucumber also finds new classes in `steps/` and `hooks/` without any setup.
 
-## Test data and independence
+## Test data
 
-Before **every** scenario, `Hooks` calls `POST /api/test/reset`. This restores the three predefined rooms, deletes all reservations and resets the next reservation ID to 1. As a result:
+Before every scenario, the data is reset with `POST /api/test/reset`. This leaves the three predefined rooms, no reservations, and reservation IDs starting again at 1. Because of this:
+- every scenario starts from the same state;
+- each scenario creates the data it needs itself;
+- scenarios can run in any order.
 
-- Each scenario starts from the same known state, so scenarios can run in any order and the suite can be re-run without restarting the application.
-- Scenarios create the data they need themselves (for example, a booking in a `Given` step) instead of relying on data left behind by another scenario.
-- If the reset fails (for example, the application is down), the scenario stops immediately with the message `test data reset failed`.
+All scenarios book on the fixed date 2030-06-10, so results don't depend on the day you run them.
+
+If the reset fails, the scenario stops before its first step:
+- the application can't be reached (not started, or a wrong `baseUrl`): `Cannot reach the API at http://localhost:8080. Is the application running?`
+- the reset returns an error: `test data reset failed`, followed by the response body.
 
 ## Assumptions
 
-- The order of the room list is not specified, so rooms are matched by ID, not by position in the list.
+- The order of the room list isn't specified, so rooms are matched by ID, not by position.
+- The spec says rooms can't be added, edited or removed, but not which status code to expect. The tests expect 405 Method Not Allowed, which is what the API returns, and check that the rooms are unchanged.
+- The spec says what an error body contains, but not the wording of its `message`. The tests expect the messages the API returns today (e.g. `Room not found: 99`), so a reworded message fails a test even if the behaviour is still correct.
 
-## Clarification questions
+## Open questions
 
-- Is the room list guaranteed to be returned in a particular order (for example by ID)?
-- What should happen when an already CANCELLED reservation is cancelled again? The specification only defines cancelling an ACTIVE reservation (200) and a missing one (404).
-- Can reservations be created for times in the past?
+- Does the room list come back in a guaranteed order?
+- Cancelling an already CANCELLED reservation returns 200 again, with the same body. The spec only covers an ACTIVE reservation (200) and a missing one (404). Is that intended, or should it be rejected (e.g. 409)? It isn't tested, because the expected result isn't specified.
+- Bookings in the past are accepted: a booking for 2020 returns 201. The spec doesn't mention past bookings. Is that intended? It isn't tested, because the expected result isn't specified.
 
-## Known gaps and limitations
+## Limitations
 
-- Coverage currently includes listing rooms only. Reservations, cancellation and availability scenarios are in progress.
-- Because the data reset is global, scenarios must run one at a time. Parallel execution is not supported.
-- The suite wipes all application data before every scenario. Do not run it against an application instance that other people or other test runs are using at the same time.
+- Each rule is tested with representative cases, not every variation. For example, one non-UTC offset (`+02:00`) shows that times are compared as instants, and one case per kind of invalid input shows the 400.
+- Concurrency is checked with 20 bookings sent at the same moment, once for the same slot and once for overlapping slots. It isn't a load or performance test.
+- Response values are compared as text, so a field's JSON type isn't checked: `"capacity": "8"` would pass the same as `8`. Checking responses against the JSON schemas in the API docs would close this gap.
+- Scenarios run one at a time, because the reset clears data for everyone. Parallel runs aren't supported.
+- The suite wipes all data before each scenario. Don't run it against an application instance that others are using.
